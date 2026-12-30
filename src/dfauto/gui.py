@@ -1,4 +1,4 @@
-"""tkinter 主界面（中文 / 深色 / 1280x800 起）.
+"""tkinter 主界面（中文 / 《流浪地球2》重工业深灰系 / 1280x800 起）.
 
 设计要点:
   * **绝不阻塞 UI**：行情/计划/窗口检测/自动化启停全部走后台线程，
@@ -56,26 +56,44 @@ def buy_values(demand: int) -> list[str]:
     return vals
 
 COLORS: dict[str, str] = {
-    "bg": "#17181d",
-    "panel": "#1f2026",
-    "panel2": "#282a32",
-    "panel3": "#30323b",
-    "border": "#3a3d48",
-    "fg": "#e4e6eb",
-    "muted": "#9aa0ab",
-    "accent": "#4c9aff",
-    "accent_dark": "#2d5f99",
-    "ok": "#4fd18b",
-    "warn": "#f5c451",
-    "err": "#ff6b6b",
-    "btn": "#2e3039",
-    "btn_active": "#3c3f4b",
-    "start": "#2f7d4f",
-    "start_active": "#3a9660",
-    "stop": "#8a3b3b",
-    "stop_active": "#a84747",
-    "odd": "#23242b",
-    "even": "#1f2026",
+    # 莫兰迪色系 + 黑白灰极简 + 高低色温反差（2026-12-16，按用户口径）：
+    #   * 骨架只用中性黑白灰（炭黑底 / 灰面板 / 灰白字），不铺色块、不带蓝偏；
+    #   * 莫兰迪低饱和点缀：暖色温=灰驼/暖沙（accent/start，行动与焦点），
+    #     冷色温=雾蓝灰（cool，导航/选中/读数定位），成功=灰绿，错误=灰粉；
+    #   * 高低色温反差：冷（看/定位）与暖（做/执行）分区使用，同屏对照不刺眼。
+    "bg": "#0E0E0F",          # 近黑炭底（中性，无冷蓝偏）
+    "panel": "#151516",       # 主面板：深灰
+    "panel2": "#1B1B1D",      # 次级面板
+    "panel3": "#232326",      # 三级填充
+    "border": "#303034",      # 主分割线（中性灰）
+    "border_dim": "#232326",  # 内部细分隔线
+    "border_hi": "#7C7C82",   # 辅助说明文字（中性冷灰）
+    "fg": "#E8E8E9",          # 正文：灰白（柔和不刺眼）
+    "muted": "#9A9A9F",       # 次级说明（中灰）
+    # —— 暖色温（低色温）：莫兰迪灰驼 / 暖沙，只给行动与焦点 ——
+    "accent": "#C6AC84",      # 暖驼高亮：关键标记 / 选中标签 / 竖条
+    "accent_hi": "#DDC9A8",   # 暖驼最亮层：描边棱线 / 高光
+    "accent_mid": "#B39468",  # 暖驼中层：主按钮填充
+    "accent_dark": "#93794F", # 暖驼暗层：按下 / 悬停
+    "accent_lo": "#4A3D2B",   # 暖驼最深处
+    # —— 冷色温（高色温）：莫兰迪雾蓝，只给导航 / 定位 / 焦点 ——
+    "cool": "#8AA0B2",        # 雾蓝：选中页签字 / 定位标记
+    "cool_hi": "#A9BECC",     # 雾蓝最亮层：焦点描边高光
+    "cool_dark": "#44566A",   # 雾蓝暗层：表格选中行底
+    "ok": "#98AE9C",          # 成功：莫兰迪灰绿
+    "warn": "#C6AC84",        # 警示：暖驼（暖色温）
+    "err": "#C49A90",         # 错误：莫兰迪灰粉（低饱和，不刺眼）
+    "btn": "#1B1B1D",         # 普通按钮：次级面板同色
+    "btn_active": "#232326",
+    "start": "#B39468",       # 主操作：暖驼中层填充
+    "start_active": "#93794F",# 按下深暖驼，营造纵深
+    "stop": "#2A2A2D",        # 停止：中性深灰，不争色
+    "stop_active": "#39393D",
+    "odd": "#171718",         # 表格奇行
+    "even": "#151516",        # 表格偶行
+    "bar": "#161617",         # 系统条：深灰条幅
+    "bar_fg": "#E8E8E9",      # 条幅上的灰白文字
+    "ink": "#141415",         # 暖色底上的墨字（米驼 + 墨字，高对比）
 }
 
 
@@ -506,8 +524,15 @@ class DFAutoApp(tk.Tk):
         self._start_error_seq = 0
         self._record_proc: Any = None
         self.is_admin = elevate.is_admin()
-        self.font_family = "Microsoft YaHei UI"
-        self._mono_family = "Consolas"
+        # 分角色字体：中文多字重 MiSans + 英文数字 DIN 工业窄体。
+        # _setup_fonts() 会按本机实际可用字体再校正，这里只是占位默认值。
+        self.font_family = "MiSans Medium"
+        self._font_regular = "MiSans"
+        self._font_semibold = "MiSans Semibold"
+        self._font_bold = "MiSans Demibold"
+        self._latin_family = "DIN Next LT Pro Medium"
+        self._mono_family = "DIN Next LT Pro Medium"
+        self._fonts: dict[str, tkfont.Font] = {}
 
         self._setup_window()
         self._setup_fonts()
@@ -552,7 +577,8 @@ class DFAutoApp(tk.Tk):
         except Exception:  # noqa: BLE001
             sw, sh = 1920, 1080
         w = max(MIN_W, min(1440, sw - 100))
-        h = max(MIN_H, min(920, sh - 100))
+        # 920 → 960：加了证件头和深灰条幅两行之后 920 装不下底部按钮条
+        h = max(MIN_H, min(1010, sh - 60))
         x = max(0, (sw - w) // 2)
         y = max(0, (sh - h) // 3)
         self.geometry(f"{w}x{h}+{x}+{y}")
@@ -572,23 +598,83 @@ class DFAutoApp(tk.Tk):
                 pass
 
     def _setup_fonts(self) -> None:
+        """分角色字体：中文多字重 MiSans + 英文数字 DIN 工业窄体。
+
+        之前「单一字体族（MiSans Regular）」虽然消除了跨族混排错位，但 MiSans
+        只有 Regular 一个字重，中文小字发虚、英文数字没有"厚度"。现在：
+          * 中文正文/标签 -> MiSans Medium（有中字重支撑，消除发虚）
+          * 中文标题 -> MiSans Semibold / Demibold（有厚度）
+          * 英文/数字读数 -> DIN Next LT Pro Medium（电影编号/倒计时同血统的
+            工业窄体，喷印感、厚度感，且只用于纯英文/纯数字，不与中文混排）
+        这样既解决「小字模糊」，又给数字/英文「重工业厚度」，同时避免错位。
+        """
         try:
             families = set(tkfont.families(self))
         except Exception:  # noqa: BLE001
             families = set()
-        for cand in ("Microsoft YaHei UI", "Microsoft YaHei", "Noto Sans CJK SC",
-                     "Source Han Sans SC", "SimHei", "Segoe UI"):
-            if cand in families:
-                self.font_family = cand
-                break
-        self._mono_family = "Consolas" if "Consolas" in families else self.font_family
+
+        def pick(candidates: tuple[str, ...], fallback: str) -> str:
+            return next((name for name in candidates if name in families), fallback)
+
+        # 中文：优先 MiSans Medium（有中字重）；标题用 Semibold/Demibold 独立 family。
+        # 注意 Tk 里 MiSans 多字重以独立 family 名出现（如 "MiSans Medium"），
+        # 不能用 weight= 参数合成，需按 family 名挑选。
+        self.font_family = pick(
+            ("MiSans Medium", "MiSans", "Noto Sans SC Medium", "Noto Sans SC",
+             "Source Han Sans SC", "Microsoft YaHei UI", "Microsoft YaHei",
+             "SimHei"), "Microsoft YaHei UI")
+        self._font_regular = pick(("MiSans", "Noto Sans SC", "Source Han Sans SC",
+                                   "Microsoft YaHei UI", "Microsoft YaHei", "SimHei"),
+                                  self.font_family)
+        self._font_semibold = pick(
+            ("MiSans Semibold", "MiSans Demibold", "MiSans", "Noto Sans SC Medium",
+             "Source Han Sans SC", "Microsoft YaHei UI", "Microsoft YaHei"),
+            self.font_family)
+        self._font_bold = pick(
+            ("MiSans Demibold", "MiSans Semibold", "MiSans", "Noto Sans SC",
+             "Source Han Sans SC", "Microsoft YaHei", "SimHei"),
+            self.font_family)
+
+        # 英文/数字：DIN Next LT Pro Medium —— 电影内编号/倒计时的工业窄体血统。
+        # 只用于纯英文/纯数字读数（账户余额、时间戳、版本号等），不与中文混排，
+        # 因此不会与中文产生基线/字宽错位。缺 DIN 时回退到 MiSans。
+        self._latin_family = pick(
+            ("DIN Next LT Pro Medium", "DIN Next LT Pro", "Bahnschrift",
+             "MiSans", "Noto Sans"), self.font_family)
+        # 纯数字读数：DIN 本身数字是等宽的工业数字，对齐感强。
+        self._mono_family = self._latin_family
+
+        # 2026-12-16 用户要求「字体加大若干号，呈现工业硬朗、展现字体」：
+        # 各角色整体上调 2~4 号；行高 / 页签边距 / 饰条同步放大。
+        roles = {
+            "display": (self._latin_family, 28, "bold"),
+            "title": (self._font_semibold, 18, "normal"),
+            "section": (self._font_semibold, 15, "normal"),
+            "body": (self.font_family, 13, "normal"),
+            "body_bold": (self._font_semibold, 13, "normal"),
+            "label": (self.font_family, 13, "normal"),
+            "caption": (self.font_family, 12, "normal"),
+            "latin": (self._latin_family, 12, "normal"),
+            "latin_small": (self._latin_family, 12, "normal"),
+            "latin_bold": (self._latin_family, 12, "bold"),
+            "number": (self._latin_family, 15, "bold"),
+            "mono": (self._mono_family, 13, "normal"),
+            "button": (self.font_family, 13, "normal"),
+            "button_bold": (self._font_semibold, 13, "normal"),
+            "tab": (self.font_family, 14, "normal"),
+        }
+        self._fonts = {
+            role: tkfont.Font(self, name=f"DFAuto{role.title().replace('_', '')}",
+                              family=family, size=size, weight=weight)
+            for role, (family, size, weight) in roles.items()
+        }
         for named in ("TkDefaultFont", "TkTextFont", "TkMenuFont", "TkHeadingFont"):
             try:
-                tkfont.nametofont(named).configure(family=self.font_family, size=10)
+                tkfont.nametofont(named).configure(family=self.font_family, size=13)
             except Exception:  # noqa: BLE001
                 pass
-        self.option_add("*Font", (self.font_family, 10))
-        self.option_add("*TCombobox*Listbox.font", (self.font_family, 10))
+        self.option_add("*Font", self._fonts["body"])
+        self.option_add("*TCombobox*Listbox.font", self._fonts["body"])
 
     def _setup_style(self) -> None:
         style = ttk.Style(self)
@@ -606,19 +692,20 @@ class DFAutoApp(tk.Tk):
             lightcolor=COLORS["panel2"],
             darkcolor=COLORS["panel2"],
             troughcolor=COLORS["bg"],
-            focuscolor=COLORS["accent"],
-            font=(fam, 10),
+            focuscolor=COLORS["cool_hi"],
+            font=self._fonts["body"],
         )
         style.configure("Treeview",
                         background=COLORS["panel"], fieldbackground=COLORS["panel"],
-                        foreground=COLORS["fg"], rowheight=27, borderwidth=0,
-                        font=(fam, 9))
+                        foreground=COLORS["fg"], rowheight=38, borderwidth=0,
+                        font=self._fonts["body"])
         style.map("Treeview",
-                  background=[("selected", COLORS["accent_dark"])],
-                  foreground=[("selected", "#ffffff")])
+                  background=[("selected", COLORS["cool_dark"])],
+                  foreground=[("selected", COLORS["bar_fg"])])
         style.configure("Treeview.Heading",
                         background=COLORS["panel3"], foreground=COLORS["muted"],
-                        relief="flat", borderwidth=0, font=(fam, 9, "bold"), padding=(2, 6))
+                        relief="flat", borderwidth=0, font=self._fonts["body_bold"],
+                        padding=(4, 7))
         style.map("Treeview.Heading",
                   background=[("active", COLORS["border"])],
                   foreground=[("active", COLORS["fg"])])
@@ -633,20 +720,27 @@ class DFAutoApp(tk.Tk):
                         darkcolor=COLORS["panel3"], lightcolor=COLORS["panel3"])
         style.configure("TPanedwindow", background=COLORS["bg"])
         style.configure("Sash", sashthickness=7, background=COLORS["border"])
-        fam = getattr(self, "font_family", "Microsoft YaHei UI")
-        style.configure("TNotebook", background=COLORS["bg"], borderwidth=0)
+        fam = getattr(self, "font_family", "MiSans")
+        # 页签是信息导航，不做成一排水印式大按钮；选中只用品牌红标示。
+        style.configure("TNotebook", background=COLORS["bg"], borderwidth=0,
+                        tabmargins=(0, 0, 0, 0))
         style.configure("TNotebook.Tab", background=COLORS["panel2"],
-                        foreground=COLORS["muted"], padding=(14, 6), font=(fam, 10))
+                        foreground=COLORS["muted"], padding=(22, 11),
+                        borderwidth=0, font=self._fonts["tab"])
         style.map("TNotebook.Tab",
-                  background=[("selected", COLORS["panel3"])],
-                  foreground=[("selected", COLORS["fg"])])
-        # 第一层下拉：浅底黑字，保证可读性（深色主题下浅色字在只读下拉渲染不清）
-        style.configure("Custom.TCombobox", fieldbackground="#f5f6f8",
-                        background="#f5f6f8", foreground="#111318",
-                        arrowcolor="#33363d", bordercolor=COLORS["border"])
+                  background=[("selected", COLORS["panel"]),
+                              ("active", COLORS["panel3"])],
+                  foreground=[("selected", COLORS["cool_hi"]),
+                              ("active", COLORS["fg"])],
+                  expand=[("selected", (0, 0, 0, 0))])
+        # 下拉与输入框：深灰底钢银字 + 描边，与面板同色系（避免浅底刺眼）
+        style.configure("Custom.TCombobox", fieldbackground=COLORS["panel2"],
+                        background=COLORS["panel2"], foreground=COLORS["fg"],
+                        arrowcolor=COLORS["muted"], bordercolor=COLORS["border"],
+                        lightcolor=COLORS["panel2"], darkcolor=COLORS["panel2"])
         style.map("Custom.TCombobox",
-                  fieldbackground=[("readonly", "#f5f6f8")],
-                  foreground=[("readonly", "#111318")])
+                  fieldbackground=[("readonly", COLORS["panel2"])],
+                  foreground=[("readonly", COLORS["fg"])])
 
     def _layout_sash(self) -> None:
         try:
@@ -658,39 +752,105 @@ class DFAutoApp(tk.Tk):
 
     # ================================================================ 构建 UI
     def _build_ui(self) -> None:
-        self.grid_rowconfigure(0, weight=0)
-        self.grid_rowconfigure(1, weight=1)
-        self.grid_rowconfigure(2, weight=0)
-        self.grid_columnconfigure(0, weight=1)
+        """顶层用 pack 而不是 grid。
+
+        grid 在「内容请求高度 > 窗口高度」时会把最后的行排到可视区之外，
+        底部按钮条因此被切掉一截（2026-12-12 连试三次不同高度都被切）。
+        pack 里先钉 side=bottom 的那一条，它一定在窗口底边；
+        再放 side=top + expand 的主体，主体吃剩下的空间。
+        """
+        self._build_header()
+        self._build_brand_bar()
         self._build_status_bar()
+        self._build_bottom_bar()          # 先占住底边
         self.nb = ttk.Notebook(self)
-        self.nb.grid(row=1, column=0, sticky="nsew", padx=10, pady=8)
+        self.nb.pack(side="top", fill="both", expand=True, padx=16, pady=(10, 10))
         tab_plan = tk.Frame(self.nb, bg=COLORS["panel"])
         tab_custom = tk.Frame(self.nb, bg=COLORS["panel"])
         tab_sell = tk.Frame(self.nb, bg=COLORS["panel"])
         for tab in (tab_plan, tab_custom, tab_sell):
             tab.grid_rowconfigure(0, weight=1)
             tab.grid_columnconfigure(0, weight=1)
-        self.nb.add(tab_plan, text="今日制造计划")
+        self.nb.add(tab_plan, text="一键载入上次制造出售")
         self.nb.add(tab_custom, text="自定义制造层")
         self.nb.add(tab_sell, text="自定义售卖")
         self._build_main(tab_plan)
         self._build_custom_pane(tab_custom)
         self._build_sell_pane(tab_sell)
-        self._build_bottom_bar()
+
+    # -- WE 品牌头 ---------------------------------------------------------
+    def _build_header(self) -> None:
+        """品牌手册式页头：标识、清晰留白、模块化网格和真实版本信息。"""
+        bar = tk.Frame(self, bg=COLORS["panel"])
+        bar.pack(side="top", fill="x", padx=16, pady=(14, 0), ipady=10)
+        bar.grid_columnconfigure(1, weight=1)
+
+        # 品牌红只作为一个定位记号，不仿制电影片名 Logo。
+        mark = tk.Frame(bar, bg=COLORS["accent"], width=12, height=52)
+        mark.grid(row=0, column=0, padx=(16, 14), pady=4, sticky="ns")
+        mark.grid_propagate(False)
+
+        title = tk.Frame(bar, bg=COLORS["panel"])
+        title.grid(row=0, column=1, sticky="w", pady=2)
+        masthead = tk.Frame(title, bg=COLORS["panel"])
+        masthead.pack(anchor="w")
+        tk.Label(masthead, text="DFAUTO", bg=COLORS["panel"], fg=COLORS["fg"],
+                 font=self._fonts["display"]).pack(side="left")
+        tk.Label(masthead, text="特勤处自动化控制台", bg=COLORS["panel"],
+                 fg=COLORS["fg"], font=self._fonts["body_bold"]).pack(
+            side="left", padx=(16, 0), pady=(9, 0))
+        tk.Label(title, text="UNITED EARTH GOVERNMENT  /  AUTOMATION CONSOLE",
+                 bg=COLORS["panel"], fg=COLORS["cool"],
+                 font=self._fonts["latin_small"]).pack(anchor="w", pady=(2, 0))
+
+        # 3×2 网格是系统标识，不再使用没有信息价值的装饰条形码。
+        right = tk.Frame(bar, bg=COLORS["panel"])
+        right.grid(row=0, column=2, sticky="e", padx=(16, 16), pady=2)
+        gridmark = tk.Canvas(right, width=96, height=38, bg=COLORS["panel"],
+                             highlightthickness=0, bd=0)
+        gridmark.pack(anchor="e")
+        for idx in range(6):
+            row, col = divmod(idx, 3)
+            x0, y0 = col * 31, row * 18
+            fill = COLORS["accent"] if idx == 0 else COLORS["panel"]
+            outline = COLORS["accent"] if idx == 0 else COLORS["border_hi"]
+            gridmark.create_rectangle(x0, y0, x0 + 28, y0 + 14,
+                                      fill=fill, outline=outline, width=1)
+        tk.Label(right, text=f"WE3-GRID  /  REV.{__version__}",
+                 bg=COLORS["panel"], fg=COLORS["cool"],
+                 font=self._fonts["latin_small"]).pack(anchor="e", pady=(4, 0))
+        tk.Label(right, text=f"NO-AU-{__version__.replace('.', '')}",
+                 bg=COLORS["panel"], fg=COLORS["border_hi"],
+                 font=self._fonts["mono"]).pack(anchor="e", pady=(1, 0))
+
+    def _build_brand_bar(self) -> None:
+        """黑色系统条承担当前分区名称，右侧只放克制的技术参数。"""
+        bar = tk.Frame(self, bg=COLORS["bar"])
+        bar.pack(side="top", fill="x", padx=16)
+        bar.grid_columnconfigure(1, weight=1)
+        tk.Frame(bar, bg=COLORS["accent"], width=5, height=20).grid(
+            row=0, column=0, padx=(14, 10), pady=7)
+        tk.Label(bar, text="DFAUTO  /  DAILY OPERATION RECORD", bg=COLORS["bar"],
+                 fg=COLORS["bar_fg"], font=self._fonts["latin_bold"]).grid(
+            row=0, column=1, sticky="w", pady=6)
+        tk.Label(bar, text="WE BRAND SYSTEM   /   MODULE 03×02   /   ONLINE",
+                 bg=COLORS["bar"], fg=COLORS["cool"],
+                 font=self._fonts["latin_small"]).grid(
+            row=0, column=2, sticky="e", padx=14, pady=6)
 
     # -- 顶部状态条 --------------------------------------------------------
     def _build_status_bar(self) -> None:
-        bar = tk.Frame(self, bg=COLORS["panel"], highlightthickness=1,
-                       highlightbackground=COLORS["border"])
-        bar.grid(row=0, column=0, sticky="ew", padx=10, pady=(10, 0))
-        bar.grid_columnconfigure(0, weight=11, uniform="stat")
-        bar.grid_columnconfigure(1, weight=13, uniform="stat")
-        bar.grid_columnconfigure(2, weight=12, uniform="stat")
-        bar.grid_columnconfigure(3, weight=14, uniform="stat")
+        bar = tk.Frame(self, bg=COLORS["panel"])
+        bar.pack(side="top", fill="x", padx=16, pady=(10, 0))
+        # 字号放大后按实测文本宽重分配（四列权重和 112）：
+        # 管理员 254px / 游戏窗口 340px / 行情 229px / 运行模式 438px 内宽。
+        bar.grid_columnconfigure(0, weight=23, uniform="stat")
+        bar.grid_columnconfigure(1, weight=30, uniform="stat")
+        bar.grid_columnconfigure(2, weight=21, uniform="stat")
+        bar.grid_columnconfigure(3, weight=38, uniform="stat")
 
         # 1) 管理员权限
-        card, head, val = self._make_card(bar, 0, "管理员权限")
+        card, head, val = self._make_card(bar, 0, "管理员权限", "PRIVILEGE")
         self.card_admin_val = val
         self.btn_restart = self._small_button(head, "以管理员重启", self.on_restart_admin,
                                               bg=COLORS["accent_dark"])
@@ -702,28 +862,33 @@ class DFAutoApp(tk.Tk):
             val.configure(text="✗ 非管理员（输入可能被拦截）", fg=COLORS["err"])
 
         # 2) 游戏窗口
-        card, head, val = self._make_card(bar, 1, "游戏窗口")
+        card, head, val = self._make_card(bar, 1, "游戏窗口", "GAME WINDOW")
         self.card_game_val = val
         self._small_button(head, "刷新", self._scan_game_async).pack(side="right")
         val.configure(text="检测中…", fg=COLORS["muted"])
 
         # 3) 行情数据
-        card, head, val = self._make_card(bar, 2, "行情数据")
+        card, head, val = self._make_card(bar, 2, "行情数据", "MARKET DATA")
         self.card_market_val = val
         val.configure(text="未更新（点击「更新行情」）", fg=COLORS["muted"])
 
         # 4) 运行模式
-        card, head, val = self._make_card(bar, 3, "运行模式")
+        card, head, val = self._make_card(bar, 3, "运行模式", "RUN MODE")
         self.card_mode_val = val
         val.configure(text="干跑 DRY-RUN · F9 开始 / F12 急停", fg=COLORS["warn"])
 
         # 状态提示行（显示最近一次任务结果/错误，等价于状态栏）
         self.status_msg = tk.Label(
-            bar, text="就绪 · 建议先「更新行情」→「生成计划」，首次使用请保持干跑",
+            bar, text="就绪 · 上次的制造与售卖已在第一个页签，确认后点「一键生成」；首次使用请保持干跑",
             bg=COLORS["panel"], fg=COLORS["muted"], anchor="w",
-            font=(self.font_family, 9))
+            font=self._fonts["body"])
         self.status_msg.grid(row=1, column=0, columnspan=4, sticky="ew",
                              padx=12, pady=(0, 4))
+        # 字号放大后，长状态文案不再硬裁：随实际宽度自动换行。
+        self.status_msg.bind(
+            "<Configure>",
+            lambda e, lbl=self.status_msg: lbl.configure(
+                wraplength=max(120, e.width - 4)))
         sup = tk.Frame(bar, bg=COLORS["panel"])
         sup.grid(row=2, column=0, columnspan=4, sticky="ew", padx=12, pady=(0, 6))
         self.btn_sup_mode = self._small_button(
@@ -736,43 +901,63 @@ class DFAutoApp(tk.Tk):
         self.sup_status = tk.Label(
             sup, text="Supervisor：未启动（默认 OFF · dry-run 锁定）",
             bg=COLORS["panel"], fg=COLORS["muted"], anchor="w",
-            font=(self.font_family, 9))
+            font=self._fonts["body"])
         self.sup_status.pack(side="left", padx=(10, 0))
 
-    def _make_card(self, parent: tk.Widget, col: int, title: str) -> tuple[tk.Frame, tk.Frame, tk.Label]:
+    def _make_card(self, parent: tk.Widget, col: int, title: str,
+                   en: str = "") -> tuple[tk.Frame, tk.Frame, tk.Label]:
+        """顶部仪表卡：中文粗体 + 英文小灰的双行标签 + 等宽粗数值。
+
+        顺序照证件来（中文在上、英文在下，像「姓名 / Name」），
+        数值用等宽字体，一眼能和正文区分开。
+        """
         card = tk.Frame(parent, bg=COLORS["panel2"], highlightthickness=1,
-                        highlightbackground=COLORS["border"])
+                        highlightbackground=COLORS["border_dim"])
         card.grid(row=0, column=col, sticky="nsew",
-                  padx=(8 if col == 0 else 4, 8 if col == 3 else 4), pady=8)
+                  padx=(0 if col == 0 else 6, 0 if col == 3 else 6), pady=10)
         card.grid_columnconfigure(0, weight=1)
         head = tk.Frame(card, bg=COLORS["panel2"])
-        head.grid(row=0, column=0, sticky="ew", padx=9, pady=(6, 0))
-        tk.Label(head, text=title, bg=COLORS["panel2"], fg=COLORS["muted"],
-                 font=(self.font_family, 9)).pack(side="left")
+        head.grid(row=0, column=0, sticky="ew", padx=14, pady=(10, 0))
+        cap = tk.Frame(head, bg=COLORS["panel2"])
+        cap.pack(side="left")
+        tk.Label(cap, text=title, bg=COLORS["panel2"], fg=COLORS["fg"],
+                 font=self._fonts["body_bold"]).pack(anchor="w")
+        if en:
+            tk.Label(cap, text=en, bg=COLORS["panel2"], fg=COLORS["cool"],
+                     font=self._fonts["latin_small"]).pack(anchor="w", pady=(2, 0))
         val = tk.Label(card, text="—", bg=COLORS["panel2"], fg=COLORS["fg"],
-                       font=(self.font_family, 10, "bold"), anchor="w", justify="left")
-        val.grid(row=1, column=0, sticky="ew", padx=9, pady=(1, 7))
+                       font=self._fonts["body_bold"], anchor="w", justify="left")
+        val.grid(row=1, column=0, sticky="ew", padx=14, pady=(7, 11))
         return card, head, val
 
     def _small_button(self, parent: tk.Widget, text: str, command: Callable[[], None],
                       bg: str | None = None) -> tk.Button:
+        """小按钮：直角 + 1px 细边框；暖驼底用墨字（米驼+墨，高对比）。"""
+        is_warm = bg in (COLORS["start"], COLORS["accent_dark"], COLORS["accent_mid"])
         btn = tk.Button(
             parent, text=text, command=command,
-            bg=bg or COLORS["btn"], fg=COLORS["fg"],
+            bg=bg or COLORS["btn"],
+            fg=COLORS["ink"] if is_warm else (COLORS["bar_fg"] if bg else COLORS["fg"]),
             activebackground=COLORS["btn_active"], activeforeground=COLORS["fg"],
-            relief="flat", bd=0, padx=8, pady=1, cursor="hand2",
-            font=(self.font_family, 8), highlightthickness=0,
+            relief="flat", bd=0, padx=11, pady=5, cursor="hand2",
+            font=self._fonts["caption"],
+            highlightthickness=1,
+            highlightbackground=COLORS["border"],
+            highlightcolor=COLORS["cool_hi"],
         )
         return btn
 
     def _num_entry(self, parent: tk.Widget, width: int = 7,
                    variable: tk.StringVar | None = None,
                    initial: str = "0") -> tk.Entry:
-        """自定义层统一输入框：浅底黑字 + 可见边框，避免与深色背景融为一体。"""
-        kw = dict(width=width, bg="#f5f6f8", fg="#111318",
-                  insertbackground="#111318", relief="solid", bd=1,
-                  highlightthickness=0, justify="center",
-                  font=(self.font_family, 9))
+        """自定义层统一输入框：深灰底钢银字 + 描边，与面板同色系。"""
+        kw = dict(width=width, bg=COLORS["panel2"], fg=COLORS["fg"],
+                  insertbackground=COLORS["fg"], relief="flat", bd=0,
+                  selectbackground=COLORS["accent_dark"],
+                  selectforeground=COLORS["bar_fg"],
+                  highlightthickness=1, highlightbackground=COLORS["border"],
+                  highlightcolor=COLORS["cool_hi"], justify="center",
+                  font=self._fonts["number"])
         if variable is not None:
             kw["textvariable"] = variable
         e = tk.Entry(parent, **kw)
@@ -800,7 +985,7 @@ class DFAutoApp(tk.Tk):
             self._cl_buy_vars[name] = var
         vals = buy_values(demand)
         cb = ttk.Combobox(parent, textvariable=var, values=vals, width=8)
-        cb.configure(state="normal", font=(self.font_family, 9))
+        cb.configure(state="normal", font=self._fonts["body"])
         # 浅底黑字，与 _num_entry 一致，避免深色下看不清
         try:
             cb.configure(style="Custom.TCombobox")
@@ -912,13 +1097,18 @@ class DFAutoApp(tk.Tk):
 
         var = tk.StringVar()
         wrap = tk.Frame(parent, bg=COLORS["panel"])
-        entry = tk.Entry(wrap, textvariable=var, width=width, bg="#f5f6f8",
-                         fg="#111318", insertbackground="#111318", relief="solid",
-                         bd=1, font=(self.font_family, 9))
+        entry = tk.Entry(wrap, textvariable=var, width=width, bg=COLORS["panel2"],
+                         fg=COLORS["fg"], insertbackground=COLORS["fg"], relief="flat",
+                         bd=0, selectbackground=COLORS["accent_dark"],
+                         selectforeground=COLORS["bar_fg"],
+                         highlightthickness=1, highlightbackground=COLORS["border"],
+                         highlightcolor=COLORS["cool_hi"], font=self._fonts["body"])
         entry.pack(fill="x")
-        lbox = tk.Listbox(wrap, height=list_height, bg="#f5f6f8", fg="#111318",
-                          selectbackground="#cfe0ff", font=(self.font_family, 9),
-                          activestyle="none", exportselection=False)
+        lbox = tk.Listbox(wrap, height=list_height, bg=COLORS["panel2"],
+                          fg=COLORS["fg"], selectbackground=COLORS["accent_dark"],
+                          selectforeground=COLORS["bar_fg"], font=self._fonts["body"],
+                          activestyle="none", exportselection=False,
+                          highlightthickness=1, highlightbackground=COLORS["border"])
         # 默认收起：三个栏目同时展开会互相遮挡，且用户要的是「点开看顶置」的下拉
         lbox.pack_forget()
 
@@ -1011,80 +1201,157 @@ class DFAutoApp(tk.Tk):
     def _build_main(self, parent: tk.Widget | None = None) -> None:
         owner = parent if parent is not None else self
         self.main = ttk.PanedWindow(owner, orient="horizontal")
-        self.main.grid(row=1, column=0, sticky="nsew")
+        # 2026-12-12：原来放 row=1，而 tab 只给 row 0 配了权重，于是面板被挤到
+        # 下半截、上方留一大片空白。改为 row=0 与外层面板一致。
+        self.main.grid(row=0, column=0, sticky="nsew")
         left = tk.Frame(self.main, bg=COLORS["panel"], highlightthickness=1,
                         highlightbackground=COLORS["border"])
         right = tk.Frame(self.main, bg=COLORS["panel"], highlightthickness=1,
                          highlightbackground=COLORS["border"])
         self.main.add(left, weight=3)
         self.main.add(right, weight=2)
-        self._build_plan_pane(left)
+        self._build_restore_pane(left)
         self._build_log_pane(right)
 
-    def _build_plan_pane(self, parent: tk.Frame) -> None:
+    def _build_restore_pane(self, parent: tk.Frame) -> None:
+        """「一键载入上次制造出售」：展示上次那套制造/售卖 + 一个确认按钮.
+
+        用户口径 2026-12-12：整页替换掉「今日制造计划」——那张计划表每天在滚，
+        而真正每天要做的动作只有一件：把上次那套再确认一遍。本 tab 排在第一位，
+        所以启动即展示；**点按钮才写运行文件，不自动开跑**（用户明确要求）。
+        """
         parent.grid_columnconfigure(0, weight=1)
-        parent.grid_rowconfigure(1, weight=3, minsize=220)
-        parent.grid_rowconfigure(3, weight=2, minsize=130)
+        parent.grid_columnconfigure(1, weight=1)
+        parent.grid_rowconfigure(1, weight=1)
 
-        header = tk.Frame(parent, bg=COLORS["panel"])
-        header.grid(row=0, column=0, sticky="ew", padx=10, pady=(8, 4))
-        header.grid_columnconfigure(1, weight=1)
-        tk.Label(header, text="今日制造计划", bg=COLORS["panel"], fg=COLORS["fg"],
-                 font=(self.font_family, 11, "bold")).grid(row=0, column=0, sticky="w")
-        self.plan_sum_label = tk.Label(header, text="尚未生成计划", bg=COLORS["panel"],
-                                       fg=COLORS["muted"], font=(self.font_family, 9))
-        self.plan_sum_label.grid(row=0, column=1, sticky="e")
-        tk.Label(header, text="防具台默认：精英防弹背心（此为最稳定防具，默认制造）",
-                 bg=COLORS["panel"], fg=COLORS["muted"],
-                 font=(self.font_family, 8)).grid(row=1, column=0, columnspan=2, sticky="w")
+        head = tk.Frame(parent, bg=COLORS["panel"])
+        head.grid(row=0, column=0, columnspan=2, sticky="ew", padx=16, pady=(16, 12))
+        head.grid_columnconfigure(2, weight=1)
+        tk.Frame(head, bg=COLORS["accent"], width=4, height=52).grid(
+            row=0, column=0, sticky="w", padx=(0, 12))
+        cap = tk.Frame(head, bg=COLORS["panel"])
+        cap.grid(row=0, column=1, sticky="w")
+        tk.Label(cap, text="一键载入上次制造出售", bg=COLORS["panel"],
+                 fg=COLORS["fg"], font=self._fonts["title"]).pack(anchor="w")
+        tk.Label(cap, text="RESTORE LAST SESSION  /  SAVED OPERATION",
+                 bg=COLORS["panel"], fg=COLORS["cool"],
+                 font=self._fonts["latin_small"]).pack(anchor="w", pady=(3, 0))
+        self.restore_sum_label = tk.Label(head, text="读取存档…", bg=COLORS["panel"],
+                                         fg=COLORS["muted"], anchor="e", justify="right",
+                                         font=self._fonts["caption"])
+        self.restore_sum_label.grid(row=0, column=2, sticky="e")
 
-        holder = tk.Frame(parent, bg=COLORS["panel"])
-        holder.grid(row=1, column=0, sticky="nsew", padx=(10, 6), pady=(0, 4))
-        holder.grid_rowconfigure(0, weight=1)
-        holder.grid_columnconfigure(0, weight=1)
+        craft_box = tk.Frame(parent, bg=COLORS["panel"], highlightthickness=1,
+                             highlightbackground=COLORS["border_dim"])
+        craft_box.grid(row=1, column=0, sticky="nsew", padx=(16, 6), pady=(0, 6))
+        craft_box.grid_rowconfigure(1, weight=1)
+        craft_box.grid_columnconfigure(0, weight=1)
+        cap_c = tk.Frame(craft_box, bg=COLORS["panel"])
+        cap_c.grid(row=0, column=0, sticky="ew", padx=14, pady=(12, 7))
+        tk.Label(cap_c, text="上次制造", bg=COLORS["panel"], fg=COLORS["fg"],
+                 font=self._fonts["section"]).pack(anchor="w")
+        tk.Label(cap_c, text="CRAFT RECORD", bg=COLORS["panel"],
+                 fg=COLORS["cool"],
+                 font=self._fonts["latin_small"]).pack(anchor="w", pady=(2, 0))
+        self.restore_craft_text = self._make_text(craft_box, height=8)
+        self.restore_craft_text.grid(row=1, column=0, sticky="nsew")
 
-        self.tree = ttk.Treeview(holder, columns=[c[0] for c in self.COLUMNS],
-                                 show="headings", selectmode="browse")
-        for key, title, width, anchor in self.COLUMNS:
-            self.tree.heading(key, text=title, anchor=anchor)
-            self.tree.column(key, width=width, minwidth=max(42, width - 24),
-                             anchor=anchor, stretch=(key == "output"))
-        self.tree.tag_configure("odd", background=COLORS["odd"])
-        self.tree.tag_configure("even", background=COLORS["even"])
-        self.tree.tag_configure("pos", foreground=COLORS["ok"])
-        self.tree.tag_configure("neg", foreground=COLORS["err"])
-        self.tree.tag_configure("warnrow", foreground=COLORS["warn"])
-        self.tree.tag_configure("empty", foreground=COLORS["muted"])
-        vsb = ttk.Scrollbar(holder, orient="vertical", command=self.tree.yview)
-        self.tree.configure(yscrollcommand=vsb.set)
-        self.tree.grid(row=0, column=0, sticky="nsew")
-        vsb.grid(row=0, column=1, sticky="ns")
+        sell_box = tk.Frame(parent, bg=COLORS["panel"], highlightthickness=1,
+                            highlightbackground=COLORS["border_dim"])
+        sell_box.grid(row=1, column=1, sticky="nsew", padx=(6, 16), pady=(0, 6))
+        sell_box.grid_rowconfigure(1, weight=1)
+        sell_box.grid_columnconfigure(0, weight=1)
+        cap_s = tk.Frame(sell_box, bg=COLORS["panel"])
+        cap_s.grid(row=0, column=0, sticky="ew", padx=14, pady=(12, 7))
+        tk.Label(cap_s, text="上次售卖", bg=COLORS["panel"], fg=COLORS["fg"],
+                 font=self._fonts["section"]).pack(anchor="w")
+        tk.Label(cap_s, text="SELL RECORD", bg=COLORS["panel"],
+                 fg=COLORS["cool"],
+                 font=self._fonts["latin_small"]).pack(anchor="w", pady=(2, 0))
+        self.restore_sell_text = self._make_text(sell_box, height=8)
+        self.restore_sell_text.grid(row=1, column=0, sticky="nsew")
 
-        self.empty_hint = tk.Label(
-            holder, text="尚未生成计划\n① 更新行情  ② 生成计划",
-            bg=COLORS["panel"], fg=COLORS["muted"],
-            font=(self.font_family, 12), justify="center",
-        )
-        self.empty_hint.place(relx=0.5, rely=0.5, anchor="center")
+        bar = tk.Frame(parent, bg=COLORS["panel"])
+        bar.grid(row=2, column=0, columnspan=2, sticky="ew",
+                 padx=16, pady=(8, 16))
+        self.btn_restore_all = tk.Button(
+            bar, text="  一键生成制造和售卖文件  ", command=self.on_restore_all,
+            bg=COLORS["start"], fg=COLORS["ink"],
+            activebackground=COLORS["start_active"], activeforeground=COLORS["ink"],
+            relief="flat", bd=0, cursor="hand2",
+            font=self._fonts["button_bold"], padx=20, pady=10,
+            highlightthickness=1, highlightbackground=COLORS["accent_hi"],
+            highlightcolor=COLORS["accent_hi"])
+        self.btn_restore_all.pack(side="left")
+        self.restore_hint = tk.Label(
+            bar, text="生成后需要到「自定义制造层」点「常驻循环」才会开跑。",
+            bg=COLORS["panel"], fg=COLORS["muted"], font=self._fonts["caption"])
+        self.restore_hint.pack(side="left", padx=12)
 
-        buy_head = tk.Frame(parent, bg=COLORS["panel"])
-        buy_head.grid(row=2, column=0, sticky="ew", padx=10, pady=(4, 2))
-        tk.Label(buy_head, text="建议采购清单", bg=COLORS["panel"], fg=COLORS["fg"],
-                 font=(self.font_family, 10, "bold")).pack(side="left")
-        self.buy_count_label = tk.Label(buy_head, text="", bg=COLORS["panel"],
-                                        fg=COLORS["muted"], font=(self.font_family, 9))
-        self.buy_count_label.pack(side="right")
-        buy_holder = tk.Frame(parent, bg=COLORS["panel"])
-        buy_holder.grid(row=3, column=0, sticky="nsew", padx=(10, 6), pady=(0, 10))
-        buy_holder.grid_rowconfigure(0, weight=1)
-        buy_holder.grid_columnconfigure(0, weight=1)
-        self.buy_text = self._make_text(buy_holder, height=7)
-        self.buy_text.grid(row=0, column=0, sticky="nsew")
-        buy_vsb = ttk.Scrollbar(buy_holder, orient="vertical", command=self.buy_text.yview)
-        self.buy_text.configure(yscrollcommand=buy_vsb.set)
-        buy_vsb.grid(row=0, column=1, sticky="ns")
-        self._set_text(self.buy_text,
-                       "暂无采购需求。\n生成计划后，这里会列出需要买入/兑换的材料及最高可接受单价。")
+        self._restore_refresh()
+
+    def _restore_refresh(self) -> None:
+        """把存档里的制造/售卖填进两个只读框（启动时自动调一次）."""
+        snap: dict = {}
+        try:
+            if getattr(self, "_uis", None):
+                snap = self._uis.load() or {}
+        except Exception:  # noqa: BLE001
+            snap = {}
+        targets = [t for t in (snap.get("targets") or []) if isinstance(t, dict)]
+        sells = [e for e in (snap.get("sell_entries") or []) if isinstance(e, dict)]
+
+        if targets:
+            craft = "\n".join(
+                f"{t.get('facility') or '?'}　{t.get('output') or '?'}"
+                f"　×{int(t.get('qty') or 1)}" for t in targets)
+        else:
+            craft = "（还没有制造存档）\n先到「自定义制造层」选目标并生成一次。"
+        if sells:
+            sell = "\n".join(
+                f"{e.get('name') or '?'}　{e.get('category') or ''}"
+                f"　{e.get('container') or ''}"
+                f"　{e.get('横排') or 1}×{e.get('竖排') or 1}" for e in sells)
+        else:
+            sell = "（还没有售卖存档）\n先在「自定义售卖」里填一次。"
+        self._set_text(self.restore_craft_text, craft)
+        self._set_text(self.restore_sell_text, sell)
+
+        when = snap.get("saved_at")
+        if when:
+            try:
+                ts = time.strftime("%m-%d %H:%M", time.localtime(float(when)))
+            except (TypeError, ValueError, OSError):
+                ts = "?"
+            self.restore_sum_label.configure(
+                text=f"上次保存 {ts}｜制造 {len(targets)} 项｜售卖 {len(sells)} 项")
+        else:
+            self.restore_sum_label.configure(text="还没有存档")
+
+    def on_restore_all(self) -> None:
+        """一键把上次的制造/售卖写回运行文件（不自动开跑）."""
+        if not getattr(self, "_uis", None):
+            self.restore_hint.configure(text="存档模块不可用（ui_state 导入失败）",
+                                        fg=COLORS["err"])
+            return
+        if getattr(self, "_loop_running", False):
+            # 循环每轮都读 custom_layer_input.json：改到一半会让它拿到缺项清单。
+            self.restore_hint.configure(
+                text="常驻循环正在运行：先「停止循环」再生成，"
+                     "避免它读到改了一半的清单。", fg=COLORS["warn"])
+            return
+        why_c = self._uis.restore_custom_input()
+        why_s = self._uis.restore_sell_list()
+        if not why_c and not why_s:
+            msg = ("已生成：custom_layer_input.json + custom_sell_list.json"
+                   "（去「自定义制造层」点「常驻循环」开始跑）")
+            self.restore_hint.configure(text=msg, fg=COLORS["ok"])
+            self._log(msg, "ok")
+            self._restore_refresh()
+        else:
+            msg = "；".join(x for x in (why_c, why_s) if x)
+            self.restore_hint.configure(text=msg, fg=COLORS["err"])
+            self._log(f"生成失败：{msg}", "err")
 
     # -- 自定义制造层 ----------------------------------------------------
     def _build_custom_pane(self, parent: tk.Frame) -> None:
@@ -1153,12 +1420,12 @@ class DFAutoApp(tk.Tk):
                              highlightbackground=COLORS["border"])
             outer.pack(fill="x", padx=8, pady=(8, 0))
             tk.Label(outer, text=title, bg=COLORS["panel"], fg=COLORS["fg"],
-                     font=(self.font_family, 11, "bold")).pack(anchor="w", padx=10, pady=(7, 0))
+                     font=self._fonts["section"]).pack(anchor="w", padx=10, pady=(7, 0))
             tk.Label(outer, text=subtitle, bg=COLORS["panel"], fg=COLORS["muted"],
-                     font=(self.font_family, 8)).pack(anchor="w", padx=10, pady=(1, 5))
+                     font=self._fonts["caption"]).pack(anchor="w", padx=10, pady=(1, 5))
             if note:
                 tk.Label(outer, text="运行说明：" + note, bg=COLORS["panel"],
-                         fg=COLORS["accent"], font=(self.font_family, 9),
+                         fg=COLORS["accent"], font=self._fonts["body"],
                          wraplength=980, justify="left").pack(anchor="w", padx=10, pady=(0, 5))
             return outer
 
@@ -1190,14 +1457,14 @@ class DFAutoApp(tk.Tk):
             row = tk.Frame(s1, bg=COLORS["panel"])
             row.pack(fill="x", padx=10, pady=3)
             tk.Label(row, text=fac_cn, width=8, bg=COLORS["panel"], fg=COLORS["muted"],
-                     font=(self.font_family, 10)).pack(side="left")
+                     font=self._fonts["body"]).pack(side="left")
             # 2026-11-22：制造目标下拉改为「可输入检索」——输入 4.6 / 4 即过滤，
             # 顶置仍是收益榜前列 + 热门，点开从顶部显示。用 _search_combo 复用同一套
             # 检索/顶置/滚顶逻辑，返回对象提供 .get() 兼容 _custom_add_target。
             picker = self._cl_search_target(row, rows, defaults.get(fac_cn))
             picker["widget"].pack(side="left", padx=4)
             tk.Label(row, text="数量", bg=COLORS["panel"], fg=COLORS["muted"],
-                     font=(self.font_family, 9)).pack(side="left")
+                     font=self._fonts["body"]).pack(side="left")
             _q0 = 1
             try:
                 _q0 = max(1, int((_saved.get(fac_cn) or {}).get("qty") or 1))
@@ -1215,7 +1482,7 @@ class DFAutoApp(tk.Tk):
         self._cl_target_box.pack(fill="x", padx=10, pady=(2, 8))
         tk.Label(self._cl_target_box, text="已选制造目标：",
                  bg=COLORS["panel2"], fg=COLORS["muted"],
-                 font=(self.font_family, 9)).pack(anchor="w", padx=6, pady=4)
+                 font=self._fonts["body"]).pack(anchor="w", padx=6, pady=4)
         self._cl_target_rows = tk.Frame(self._cl_target_box, bg=COLORS["panel2"])
         self._cl_target_rows.pack(fill="x")
 
@@ -1234,7 +1501,7 @@ class DFAutoApp(tk.Tk):
             g = tk.Frame(self._cl_buy_box, bg=COLORS["panel2"])
             g.pack(fill="x", pady=2)
             tk.Label(g, text=fac_cn + "买入", fg=COLORS["accent"], bg=COLORS["panel2"],
-                     font=(self.font_family, 10, "bold")).pack(anchor="w", padx=4)
+                     font=self._fonts["body_bold"]).pack(anchor="w", padx=4)
             self._cl_buy_groups[fac_cn] = g
 
         # ---- 第三层已删除（2026-11-25 用户口径）----
@@ -1252,7 +1519,7 @@ class DFAutoApp(tk.Tk):
                            "存量少于 4 个时，才把兑换材料（可编程处理器、盒装挂耳咖啡等）"
                            "各补 1 个的差额买回来。"),
                  bg=COLORS["panel2"], fg=COLORS["muted"], justify="left",
-                 font=(self.font_family, 9)).pack(fill="x", padx=14, pady=(0, 10))
+                 font=self._fonts["body"]).pack(fill="x", padx=14, pady=(0, 10))
 
         bar = tk.Frame(body, bg=COLORS["bg"])
         bar.pack(fill="x", padx=8, pady=8)
@@ -1331,9 +1598,9 @@ class DFAutoApp(tk.Tk):
                              highlightbackground=COLORS["border"])
             outer.pack(fill="x", padx=8, pady=(8, 0))
             tk.Label(outer, text=title, bg=COLORS["panel"], fg=COLORS["fg"],
-                     font=(self.font_family, 11, "bold")).pack(anchor="w", padx=10, pady=(7, 0))
+                     font=self._fonts["section"]).pack(anchor="w", padx=10, pady=(7, 0))
             tk.Label(outer, text="运行说明：" + note, bg=COLORS["panel"],
-                     fg=COLORS["accent"], font=(self.font_family, 9),
+                     fg=COLORS["accent"], font=self._fonts["body"],
                      wraplength=1000, justify="left").pack(anchor="w", padx=10, pady=(2, 6))
             return outer
 
@@ -1343,7 +1610,7 @@ class DFAutoApp(tk.Tk):
             "程序到点先按位置跳转，再用品名核对上架表单，核对不上就不卖——位置只是快速定位，"
             "最终以物品名为准，避免整理仓库后位置变化导致卖错。")
         tk.Label(intro, text="坐标说明：" + CS.COORD_NOTE + "  " + CS.CONTAINER_NOTE,
-                 bg=COLORS["panel"], fg=COLORS["muted"], font=(self.font_family, 8),
+                 bg=COLORS["panel"], fg=COLORS["muted"], font=self._fonts["caption"],
                  wraplength=1000, justify="left").pack(anchor="w", padx=10, pady=(0, 6))
 
         for cat in CS.CAT_ORDER:
@@ -1355,42 +1622,42 @@ class DFAutoApp(tk.Tk):
             r1 = tk.Frame(s, bg=COLORS["panel2"])
             r1.pack(fill="x", padx=10, pady=(2, 2))
             tk.Label(r1, text="物品", width=6, bg=COLORS["panel2"], fg=COLORS["muted"],
-                     font=(self.font_family, 9)).pack(side="left")
+                     font=self._fonts["body"]).pack(side="left")
             payload = self._search_combo(
                 r1, rows, lambda n, c=cat: self._cs_on_pick(c, n), width=34, list_height=7)
             payload["widget"].pack(side="left", padx=(2, 4))
             self._small_button(r1, "▾", lambda p=payload: self._toggle_search_list(p)).pack(side="left")
             if pin:
                 tk.Label(r1, text="顶置: " + "、".join(pin[:4]), bg=COLORS["panel2"],
-                         fg=COLORS["warn"], font=(self.font_family, 8),
+                         fg=COLORS["warn"], font=self._fonts["caption"],
                          wraplength=520, justify="left").pack(side="left", padx=(8, 0))
 
             # --- 位置录入行 ---
             r2 = tk.Frame(s, bg=COLORS["panel2"])
             r2.pack(fill="x", padx=10, pady=(2, 6))
             tk.Label(r2, text="所在位置", width=8, bg=COLORS["panel2"], fg=COLORS["muted"],
-                     font=(self.font_family, 9)).pack(side="left")
+                     font=self._fonts["body"]).pack(side="left")
             tk.Label(r2, text="容器", bg=COLORS["panel2"], fg=COLORS["muted"],
-                     font=(self.font_family, 9)).pack(side="left")
+                     font=self._fonts["body"]).pack(side="left")
             cvar = tk.StringVar(value="主仓库")
             names = [n for n, _ in CS.CONTAINERS]
             cb = ttk.Combobox(r2, textvariable=cvar, values=names, state="readonly",
                               width=10, style="Custom.TCombobox")
             cb.pack(side="left", padx=(2, 8))
             tk.Label(r2, text="横排 第", bg=COLORS["panel2"], fg=COLORS["muted"],
-                     font=(self.font_family, 9)).pack(side="left")
+                     font=self._fonts["body"]).pack(side="left")
             col_e = self._num_entry(r2, width=4, initial="1")
             col_e.pack(side="left", padx=(2, 4))
             tk.Label(r2, text="列；竖排 第", bg=COLORS["panel2"], fg=COLORS["muted"],
-                     font=(self.font_family, 9)).pack(side="left")
+                     font=self._fonts["body"]).pack(side="left")
             row_e = self._num_entry(r2, width=4, initial="1")
             row_e.pack(side="left", padx=(2, 4))
             tk.Label(r2, text="行；数量", bg=COLORS["panel2"], fg=COLORS["muted"],
-                     font=(self.font_family, 9)).pack(side="left")
+                     font=self._fonts["body"]).pack(side="left")
             qty_e = self._num_entry(r2, width=4, initial="0")
             qty_e.pack(side="left", padx=(2, 2))
             tk.Label(r2, text="(0=全部)", bg=COLORS["panel2"], fg=COLORS["muted"],
-                     font=(self.font_family, 8)).pack(side="left")
+                     font=self._fonts["caption"]).pack(side="left")
             self._small_button(r2, "加入售卖清单",
                                lambda c=cat: self._cs_add_entry(c)).pack(side="left", padx=(8, 0))
             self._cs_picks[cat] = {"var": payload["var"], "container": cvar,
@@ -1750,13 +2017,13 @@ class DFAutoApp(tk.Tk):
         if not self._cl_targets:
             tk.Label(self._cl_target_rows, text="（尚未选择制造目标）",
                      bg=COLORS["panel2"], fg=COLORS["muted"],
-                     font=(self.font_family, 9)).pack(anchor="w", padx=6)
+                     font=self._fonts["body"]).pack(anchor="w", padx=6)
         for t in self._cl_targets:
             r = tk.Frame(self._cl_target_rows, bg=COLORS["panel2"])
             r.pack(fill="x", padx=6, pady=2)
             tk.Label(r, text=f"{t['fac_cn']} · {t['output']} ×{t['qty']}",
                      bg=COLORS["panel2"], fg=COLORS["fg"],
-                     font=(self.font_family, 9)).pack(side="left")
+                     font=self._fonts["body"]).pack(side="left")
             self._small_button(r, "移除",
                                lambda t=t: self._custom_remove(t)).pack(side="left", padx=6)
 
@@ -1844,13 +2111,13 @@ class DFAutoApp(tk.Tk):
             is_ex = name in self._cl.EXCHANGE_ITEMS
             tk.Label(r, text=name, width=16 if is_ex else 20, anchor="w",
                      bg=COLORS["panel2"], fg=COLORS["fg"],
-                     font=(self.font_family, 9)).pack(side="left")
+                     font=self._fonts["body"]).pack(side="left")
             nl = tk.Label(r, text=f"需求 {info['qty']} → 备 {info['qty'] * mult}",
                           width=15, bg=COLORS["panel2"],
-                          fg=COLORS["warn"], font=(self.font_family, 9))
+                          fg=COLORS["warn"], font=self._fonts["body"])
             nl.pack(side="left")
             tk.Label(r, text="持有", bg=COLORS["panel2"], fg=COLORS["muted"],
-                     font=(self.font_family, 9)).pack(side="left")
+                     font=self._fonts["body"]).pack(side="left")
             v = self._cl_hold_vars.get(name)
             if v is None:
                 v = tk.StringVar(value="0")
@@ -1875,17 +2142,17 @@ class DFAutoApp(tk.Tk):
                         mvs[mn] = mv
                         mv.trace_add("write", lambda *_a: self._cl_exm_changed())
                     tk.Label(r, text=mn, bg=COLORS["panel2"], fg=COLORS["accent"],
-                             font=(self.font_family, 8)).pack(side="left")
+                             font=self._fonts["caption"]).pack(side="left")
                     self._num_entry(r, width=4, variable=mv,
                                     initial="0").pack(side="left", padx=(2, 6))
             else:
                 # 「希望本次买入数量」：默认 3n−m + 需求 1/2/3/4 倍下拉
                 tk.Label(r, text="希望买入", bg=COLORS["panel2"], fg=COLORS["accent"],
-                         font=(self.font_family, 9)).pack(side="left")
+                         font=self._fonts["body"]).pack(side="left")
                 combo = self._buy_qty_combo(r, name, info["qty"])
                 combo.pack(side="left", padx=(3, 0))
             bl = tk.Label(r, text="", width=20, anchor="w", bg=COLORS["panel2"],
-                          fg=COLORS["muted"], font=(self.font_family, 8))
+                          fg=COLORS["muted"], font=self._fonts["caption"])
             bl.pack(side="left", padx=(5, 0))
             self._cl_buy_rows[name] = bl
             # 用户交互即标记为"已手动指定"
@@ -2254,22 +2521,32 @@ class DFAutoApp(tk.Tk):
         header = tk.Frame(parent, bg=COLORS["panel"])
         header.grid(row=0, column=0, sticky="ew", padx=10, pady=(8, 4))
         header.grid_columnconfigure(0, weight=1)
-        tk.Label(header, text="运行日志", bg=COLORS["panel"], fg=COLORS["fg"],
-                 font=(self.font_family, 11, "bold")).grid(row=0, column=0, sticky="w")
-        self.btn_probe = self._header_button(header, "识别当前界面", self.on_probe_screen)
-        self.btn_probe.grid(row=0, column=1, sticky="e", padx=(0, 6))
-        self.btn_record = self._header_button(header, "录制界面样本(120s)", self.on_record_screens)
-        self.btn_record.grid(row=0, column=2, sticky="e", padx=(0, 6))
-        self.btn_debug = self._header_button(header, "打开调试窗口", self.on_open_debug_console)
-        self.btn_debug.grid(row=0, column=3, sticky="e", padx=(0, 6))
-        self.btn_clear_log = self._header_button(header, "清空", self.on_clear_log)
-        self.btn_clear_log.grid(row=0, column=4, sticky="e")
+        cap = tk.Frame(header, bg=COLORS["panel"])
+        cap.grid(row=0, column=0, sticky="w")
+        tk.Label(cap, text="运行日志", bg=COLORS["panel"], fg=COLORS["fg"],
+                 font=self._fonts["section"]).pack(anchor="w")
+        tk.Label(cap, text="RUNTIME LOG", bg=COLORS["panel"], fg=COLORS["cool"],
+                 font=self._fonts["latin_small"]).pack(anchor="w", pady=(2, 0))
+        # 四个按钮单独占一行右对齐：日志栏只有整窗的 38%，塞在标题同一行会把
+        # 标题挤成一条竖线（2026-12-12 截图确认）。文字也一并缩短。
+        tools = tk.Frame(header, bg=COLORS["panel"])
+        tools.grid(row=1, column=0, sticky="e", pady=(4, 0))
+        self.btn_probe = self._header_button(tools, "识别界面", self.on_probe_screen)
+        self.btn_probe.pack(side="left", padx=(0, 5))
+        self.btn_record = self._header_button(tools, "录制样本", self.on_record_screens)
+        self.btn_record.pack(side="left", padx=(0, 5))
+        self.btn_debug = self._header_button(tools, "调试窗口", self.on_open_debug_console)
+        self.btn_debug.pack(side="left", padx=(0, 5))
+        self.btn_clear_log = self._header_button(tools, "清空", self.on_clear_log)
+        self.btn_clear_log.pack(side="left")
 
         holder = tk.Frame(parent, bg=COLORS["panel"])
         holder.grid(row=1, column=0, sticky="nsew", padx=(8, 6), pady=(0, 10))
         holder.grid_rowconfigure(0, weight=1)
         holder.grid_columnconfigure(0, weight=1)
-        self.log_text = self._make_text(holder, height=20, wrap="word")
+        # 14 行而不是 20：日志框的请求高度直接决定窗口要不要为它撑高，
+        # 20 行会把底部按钮条挤出可视区（2026-12-12 截图确认被切掉一截）。
+        self.log_text = self._make_text(holder, height=14, wrap="word")
         self.log_text.grid(row=0, column=0, sticky="nsew")
         vsb = ttk.Scrollbar(holder, orient="vertical", command=self.log_text.yview)
         self.log_text.configure(yscrollcommand=vsb.set)
@@ -2280,32 +2557,45 @@ class DFAutoApp(tk.Tk):
                        command: Callable[[], None]) -> tk.Button:
         return tk.Button(parent, text=text, command=command, bg=COLORS["btn"],
                          fg=COLORS["muted"], activebackground=COLORS["btn_active"],
-                         activeforeground=COLORS["fg"], relief="flat", bd=0, padx=10, pady=1,
-                         cursor="hand2", font=(self.font_family, 8))
+                         activeforeground=COLORS["fg"], relief="flat", bd=0, padx=10, pady=3,
+                         cursor="hand2", font=self._fonts["caption"],
+                         highlightthickness=1,
+                         highlightbackground=COLORS["border_dim"],
+                         highlightcolor=COLORS["cool_hi"])
 
     def _make_text(self, parent: tk.Widget, height: int = 8, wrap: str = "word") -> tk.Text:
+        # 文本区是阅读画布：深灰底钢银字、弱边框、充足内边距和行距。
+        # spacing1/spacing3 加大到 4/5，消除中文标点混排时的行距过紧。
         return tk.Text(
-            parent, height=height, wrap=wrap, bg=COLORS["bg"], fg=COLORS["fg"],
+            parent, height=height, wrap=wrap, bg=COLORS["panel2"], fg=COLORS["fg"],
             insertbackground=COLORS["fg"], selectbackground=COLORS["accent_dark"],
-            relief="flat", bd=0, padx=9, pady=7, spacing1=1, spacing3=1,
+            relief="flat", bd=0, padx=14, pady=12, spacing1=4, spacing3=5,
             highlightthickness=1, highlightbackground=COLORS["border"],
-            highlightcolor=COLORS["border"], font=(self.font_family, 9),
+            highlightcolor=COLORS["cool_hi"], font=self._fonts["body"],
         )
 
     def _setup_log_tags(self) -> None:
-        self.log_text.tag_configure("ts", foreground="#6f7580")
-        self.log_text.tag_configure("info", foreground="#cfd3da")
+        # 深底下的日志配色：时间戳冷灰、正文钢银，结果用绿/琥珀/暖橙点出来。
+        # 全部用同一字体族（不再单独用等宽），避免时间戳与正文跨族混排错位。
+        self.log_text.tag_configure("ts", foreground=COLORS["border_hi"],
+                                    font=self._fonts["mono"])
+        self.log_text.tag_configure("info", foreground=COLORS["fg"])
         self.log_text.tag_configure("ok", foreground=COLORS["ok"])
         self.log_text.tag_configure("warn", foreground=COLORS["warn"])
         self.log_text.tag_configure("error", foreground=COLORS["err"])
-        self.log_text.tag_configure("action", foreground="#6cb6ff")
-        self.log_text.tag_configure("debug", foreground="#8b8f98")
+        self.log_text.tag_configure("action", foreground=COLORS["accent"])
+        self.log_text.tag_configure("debug", foreground=COLORS["muted"])
         self._set_text_state(self.log_text, "disabled")
 
     # -- 底部按钮 ----------------------------------------------------------
     def _build_bottom_bar(self) -> None:
+        # 幂等：这条 bar 只能有一条。之前 _build_ui 里被调了两次，
+        # 第二条被 pack 到底边之外，表现为"底部按钮出现两行、下面那行被切"。
+        if getattr(self, "_bottom_bar", None) is not None:
+            return
         bar = tk.Frame(self, bg=COLORS["bg"])
-        bar.grid(row=2, column=0, sticky="ew", padx=12, pady=(0, 10))
+        self._bottom_bar = bar
+        bar.pack(side="bottom", fill="x", padx=16, pady=(0, 14))
         for col in range(11):
             bar.grid_columnconfigure(col, weight=0)
         bar.grid_columnconfigure(9, weight=1)
@@ -2330,13 +2620,27 @@ class DFAutoApp(tk.Tk):
 
     def _big_button(self, parent: tk.Widget, text: str, command: Callable[[], None],
                     col: int, bg: str | None = None, active: str | None = None) -> tk.Button:
+        # 主操作（莫兰迪暖驼）用「中层填充 + 亮驼描边 + 深驼按下」营造厚度/纵深；
+        # 暖驼底足够亮，文字改用墨色（米驼+墨字，高对比、像纸卡），不用亮字。
+        is_primary = bg in (COLORS["start"], COLORS["stop"], COLORS["accent_dark"],
+                            COLORS["accent_mid"])
+        is_amber = bg in (COLORS["start"], COLORS["accent_mid"])
+        edge = COLORS["accent_hi"] if is_amber else (COLORS["stop"] if bg == COLORS["stop"] else COLORS["border"])
+        edge_active = COLORS["accent_hi"] if is_amber else COLORS["cool_hi"]
+        fg_col = (COLORS["ink"] if is_amber
+                  else (COLORS["bar_fg"] if is_primary else COLORS["fg"]))
         btn = tk.Button(
             parent, text=text, command=command,
-            bg=bg or COLORS["btn"], fg=COLORS["fg"],
-            activebackground=active or COLORS["btn_active"], activeforeground=COLORS["fg"],
-            disabledforeground="#6b7080", relief="flat", bd=0,
-            padx=13, pady=6, cursor="hand2", font=(self.font_family, 10, "bold"),
-            highlightthickness=0,
+            bg=bg or COLORS["btn"],
+            fg=fg_col,
+            activebackground=active or COLORS["start_active"],
+            activeforeground=fg_col,
+            disabledforeground=COLORS["border_hi"], relief="flat", bd=0,
+            padx=13, pady=10, cursor="hand2",
+            font=self._fonts["button_bold" if is_primary else "button"],
+            highlightthickness=1,
+            highlightbackground=edge,
+            highlightcolor=edge_active,
         )
         btn.grid(row=0, column=col, padx=(0, 7), sticky="w")
         return btn
@@ -2658,8 +2962,10 @@ class DFAutoApp(tk.Tk):
             w, h = int(info.get("w") or 0), int(info.get("h") or 0)
             fg = bool(info.get("fg"))
             state = "前台" if fg else "后台"
+            # 尺寸读不到时（最小化 / 刚启动）不要印「0×0」，那是"没读到"不是"零"
+            size = f" · {w}×{h}" if (w and h) else ""
             self.card_game_val.configure(
-                text=f"● {title} · {w}×{h} · {state}",
+                text=f"● {title}{size} · {state}",
                 fg=COLORS["ok"] if fg else COLORS["warn"],
             )
         else:
@@ -2673,7 +2979,7 @@ class DFAutoApp(tk.Tk):
             return
         self._busy["market"] = True
         self.btn_market.configure(state="disabled", text="更新中…")
-        self.card_market_val.configure(text="更新中…（数据源限速，可能需要 10~90 秒）",
+        self.card_market_val.configure(text="更新中…（限速 10~90 秒）",
                                        fg=COLORS["warn"])
         self._log("开始更新行情（数据源限速，通常 10~90 秒，请勿关闭窗口）…", "action")
         cfg = self.cfg
@@ -2949,6 +3255,10 @@ class DFAutoApp(tk.Tk):
         return rows
 
     def _render_plan(self) -> None:
+        # 2026-12-12：计划表已整页移除（换成「一键载入上次制造出售」），但
+        # 「生成计划」的老流程仍会走到这里。控件不在就静默返回，别让生成流程崩。
+        if not hasattr(self, "tree"):
+            return
         for iid in self.tree.get_children():
             self.tree.delete(iid)
         rows = self._plan_rows()
@@ -3076,7 +3386,9 @@ class DFAutoApp(tk.Tk):
         RS.set_log_sink(self._automation_log)
         self._loop_running = True
         self.btn_loop.configure(text="停止循环", bg=COLORS["stop"],
-                                activebackground=COLORS["stop_active"])
+                                fg=COLORS["bar_fg"], activebackground=COLORS["stop_active"],
+                                activeforeground=COLORS["bar_fg"],
+                                font=self._fonts["button_bold"])
         self.btn_start.configure(state="disabled")
         self._log("常驻循环启动：领取 / 上架 / 采购 / 开工，睡眠中也能被 F12 打断", "action")
         self._set_status("常驻循环运行中 · F12 停止", "ok")
@@ -3107,7 +3419,9 @@ class DFAutoApp(tk.Tk):
         RS.set_log_sink(None)
         self._loop_running = False
         self.btn_loop.configure(state="normal", text="常驻循环", bg=COLORS["btn"],
-                                activebackground=COLORS["btn_active"])
+                                fg=COLORS["fg"], activebackground=COLORS["btn_active"],
+                                activeforeground=COLORS["fg"],
+                                font=self._fonts["button"])
         self.btn_start.configure(state="normal")
         if self._owner_held:
             try:
@@ -3554,15 +3868,15 @@ class SettingsDialog(tk.Toplevel):
 
         def row(idx: int, label: str, widget: tk.Widget, hint: str = "") -> None:
             tk.Label(box, text=label, bg=COLORS["bg"], fg=COLORS["fg"],
-                     font=(app.font_family, 10)).grid(row=idx, column=0, sticky="w", pady=6)
+                     font=(app.font_family, 13)).grid(row=idx, column=0, sticky="w", pady=6)
             widget.grid(row=idx, column=1, sticky="ew", padx=(12, 0), pady=6)
             if hint:
                 tk.Label(box, text=hint, bg=COLORS["bg"], fg=COLORS["muted"],
-                         font=(app.font_family, 8)).grid(row=idx, column=2, sticky="w", padx=(8, 0))
+                         font=(app.font_family, 13)).grid(row=idx, column=2, sticky="w", padx=(8, 0))
 
         entry_kw = dict(bg=COLORS["panel2"], fg=COLORS["fg"], insertbackground=COLORS["fg"],
                         relief="flat", bd=0, highlightthickness=1,
-                        highlightbackground=COLORS["border"], font=(app.font_family, 10))
+                        highlightbackground=COLORS["border"], font=(app.font_family, 13))
         row(0, "优先级物品", tk.Entry(box, textvariable=self.var_priority, width=42, **entry_kw),
             "逗号分隔，命中加权重")
         row(1, "手续费率", tk.Entry(box, textvariable=self.var_fee, width=12, **entry_kw),
@@ -3576,7 +3890,7 @@ class SettingsDialog(tk.Toplevel):
         dry = tk.Checkbutton(box, text="干跑模式（只识别、不点击；强烈建议首次开启）",
                              variable=self.var_dry, bg=COLORS["bg"], fg=COLORS["warn"],
                              activebackground=COLORS["bg"], activeforeground=COLORS["warn"],
-                             selectcolor=COLORS["panel2"], font=(app.font_family, 10),
+                             selectcolor=COLORS["panel2"], font=(app.font_family, 13),
                              highlightthickness=0, anchor="w")
         dry.grid(row=5, column=0, columnspan=3, sticky="w", pady=(10, 4))
 
@@ -3584,11 +3898,11 @@ class SettingsDialog(tk.Toplevel):
         btns.grid(row=6, column=0, columnspan=3, sticky="e", pady=(12, 0))
         tk.Button(btns, text="取消", command=self.destroy, bg=COLORS["btn"], fg=COLORS["fg"],
                   activebackground=COLORS["btn_active"], relief="flat", bd=0, padx=18, pady=5,
-                  cursor="hand2", font=(app.font_family, 10)).pack(side="right", padx=(8, 0))
+                  cursor="hand2", font=(app.font_family, 13)).pack(side="right", padx=(8, 0))
         tk.Button(btns, text="保存", command=self.on_save, bg=COLORS["accent_dark"],
-                  fg="#ffffff", activebackground=COLORS["accent"], relief="flat", bd=0,
+                  fg=COLORS["bar_fg"], activebackground=COLORS["accent"], relief="flat", bd=0,
                   padx=22, pady=5, cursor="hand2",
-                  font=(app.font_family, 10, "bold")).pack(side="right")
+                  font=(app.font_family, 13, "bold")).pack(side="right")
 
         self.update_idletasks()
         try:

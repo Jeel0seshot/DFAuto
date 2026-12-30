@@ -31,7 +31,7 @@ class FakeApp:
 
 def main() -> int:
     src = inspect.getsource(DFAutoApp._build_log_pane)
-    check("日志栏包含调试窗口按钮", "打开调试窗口" in src)
+    check("日志栏包含调试窗口按钮", '"调试窗口", self.on_open_debug_console' in src)
     check("调试窗口按钮绑定入口", "on_open_debug_console" in src)
     check("按钮位于清空之前", src.index("on_open_debug_console") < src.index("on_clear_log"))
 

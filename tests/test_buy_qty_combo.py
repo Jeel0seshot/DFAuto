@@ -24,6 +24,13 @@ class _MockApp:
         self._cl_buy_touched: set[str] = set()
         self._cl_sync_buy_default = None
         self.font_family = "Microsoft YaHei"
+        # 真实 DFAutoApp 由 _setup_fonts 注入命名字体；把 mock 对齐到新字体层。
+        self._fonts = {
+            role: (self.font_family, 10)
+            for role in ("display", "title", "section", "body", "body_bold",
+                         "label", "caption", "latin", "latin_small", "latin_bold",
+                         "number", "mono", "button", "button_bold", "tab")
+        }
 
     def _sync_buy_default_if_ready(self, name: str) -> None:
         DFAutoApp._sync_buy_default_if_ready(self, name)
